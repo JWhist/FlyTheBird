@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { DndContext, DragOverlay, PointerSensor, TouchSensor, useSensor, useSensors } from '@dnd-kit/core';
 import { useGameState } from './hooks/useGameState.js';
 import Grid from './components/Grid.jsx';
 import CommandPalette from './components/CommandPalette.jsx';
-import { CommandQueueList, CommandQueueDropZone, arrayMove } from './components/CommandQueue.jsx';
+import { CommandQueueList, CommandQueueDropZone, FastestPathList, arrayMove } from './components/CommandQueue.jsx';
 import CommandBlock from './components/CommandBlock.jsx';
+import { getOptimalPath } from './lib/gameLogic.js';
 import './App.css';
 
 function App() {
@@ -24,6 +25,42 @@ function App() {
   } = useGameState(0);
 
   const [activeDrag, setActiveDrag] = useState({ id: null, type: null });
+  const appRef = useRef(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [optimalPath, setOptimalPath] = useState(null);
+
+  useEffect(() => {
+    setOptimalPath(null);
+  }, [levelIndex]);
+
+  const handleRun = () => {
+    const gridConfig = {
+      rows: level.rows,
+      cols: level.cols,
+      goal: level.goal,
+      obstacles: level.obstacles,
+    };
+    const startPos = { row: level.start.row, col: level.start.col };
+    const path = getOptimalPath(gridConfig, startPos, level.start.direction);
+    setOptimalPath(path ?? []);
+    runQueue();
+  };
+
+  useEffect(() => {
+    const onFullscreenChange = () => {
+      setIsFullscreen(!!document.fullscreenElement);
+    };
+    document.addEventListener('fullscreenchange', onFullscreenChange);
+    return () => document.removeEventListener('fullscreenchange', onFullscreenChange);
+  }, []);
+
+  const toggleFullscreen = () => {
+    if (!document.fullscreenElement) {
+      (appRef.current || document.documentElement).requestFullscreen?.();
+    } else {
+      document.exitFullscreen?.();
+    }
+  };
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
@@ -57,13 +94,14 @@ function App() {
   };
 
   return (
-    <div className="app">
+    <div ref={appRef} className={`app ${isFullscreen ? 'app-fullscreen' : ''}`}>
       <header className="header">
-        <h1 className="title">Fly the Bird</h1>
+        <h1 className="title">Drive the Car</h1>
         <p className="level-info">
           Level {levelIndex + 1} of {levelCount}: {level.title}
         </p>
-        <div className="level-selector">
+        <div className="header-actions">
+          <div className="level-selector">
           {Array.from({ length: levelCount }, (_, i) => (
             <button
               key={i}
@@ -76,6 +114,16 @@ function App() {
             </button>
           ))}
         </div>
+          <button
+            type="button"
+            className="btn btn-fullscreen"
+            onClick={toggleFullscreen}
+            title={isFullscreen ? 'Exit full screen' : 'Full screen'}
+            aria-label={isFullscreen ? 'Exit full screen' : 'Full screen'}
+          >
+            {isFullscreen ? '⤓' : '⤢'}
+          </button>
+        </div>
       </header>
 
       <main className="main">
@@ -85,25 +133,38 @@ function App() {
           onDragEnd={handleDragEnd}
         >
           <aside className="palette-section">
-            <CommandPalette />
+            <CommandPalette
+              onAddCommand={(type) =>
+                setQueue([
+                  ...queue,
+                  {
+                    id: `cmd-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+                    type,
+                  },
+                ])
+              }
+            />
           </aside>
           <section className="game-section">
             <Grid level={level} robot={robot} />
             <CommandQueueDropZone
               queue={queue}
               runState={runState}
-              onRun={runQueue}
+              onRun={handleRun}
               onReset={reset}
               onStep={stepOne}
             />
           </section>
           <aside className="queue-section">
-            <CommandQueueList
-              queue={queue}
-              setQueue={setQueue}
-              runState={runState}
-              currentStepIndex={currentStepIndex}
-            />
+            <div className="queue-columns">
+              <CommandQueueList
+                queue={queue}
+                setQueue={setQueue}
+                runState={runState}
+                currentStepIndex={currentStepIndex}
+              />
+              <FastestPathList path={optimalPath} />
+            </div>
           </aside>
           <DragOverlay dropAnimation={null}>
             {activeDrag.type ? (

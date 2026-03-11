@@ -108,10 +108,11 @@ export function useGameState(initialLevelIndex = 0) {
       setCurrentStepIndex(-1);
       return;
     }
+    // After this step, allow another step (or run) by going back to idle
     if (nextIdx === queue.length - 1) {
-      setRunState('idle');
       setCurrentStepIndex(-1);
     }
+    setRunState('idle');
   }, [queue, robot, currentStepIndex, gridConfig, runState]);
 
   return {

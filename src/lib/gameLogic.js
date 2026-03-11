@@ -92,3 +92,40 @@ export function executeCommand(robot, command, gridConfig) {
     status,
   };
 }
+
+const COMMANDS = ['move', 'turnLeft', 'turnRight'];
+
+/**
+ * BFS for shortest sequence of commands from start to goal.
+ * @param {{ rows: number, cols: number, goal: { row: number, col: number }, obstacles: Array<{ row: number, col: number }> }} gridConfig
+ * @param {{ row: number, col: number }} startPosition
+ * @param {'up'|'right'|'down'|'left'} startDirection
+ * @returns {('move'|'turnLeft'|'turnRight')[] | null}
+ */
+export function getOptimalPath(gridConfig, startPosition, startDirection) {
+  const robot = {
+    position: { ...startPosition },
+    direction: startDirection,
+  };
+  const visited = new Set();
+  const key = (r) => `${r.position.row},${r.position.col},${r.direction}`;
+  visited.add(key(robot));
+  const queue = [{ robot: { ...robot, position: { ...robot.position } }, path: [] }];
+
+  while (queue.length > 0) {
+    const { robot: current, path } = queue.shift();
+    for (const cmd of COMMANDS) {
+      const { robot: nextRobot, status } = executeCommand(current, cmd, gridConfig);
+      const k = key(nextRobot);
+      if (visited.has(k)) continue;
+      if (status === 'win') return [...path, cmd];
+      if (status === 'crash') continue;
+      visited.add(k);
+      queue.push({
+        robot: nextRobot,
+        path: [...path, cmd],
+      });
+    }
+  }
+  return null;
+}

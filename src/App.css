@@ -2,10 +2,13 @@
 .app {
   --color-bg: #e8f5e9;
   --color-surface: #fff;
-  --color-path: #c8e6c9;
-  --color-obstacle: #a1887f;
-  --color-goal: #fff59d;
-  --color-robot: #fff;
+  --color-road: #6b7280;
+  --color-road-edge: #fff;
+  --color-road-center: #fff;
+  --color-grass: #4a7c59;
+  --color-obstacle: #2e7d32;
+  --color-goal: #fff8e1;
+  --color-car: #fff;
   --color-block: #bbdefb;
   --color-block-move: #90caf9;
   --color-block-turn: #ce93d8;
@@ -20,16 +23,35 @@
 
 .app {
   min-height: 100vh;
+  height: 100vh;
   background: var(--color-bg);
   font-family: var(--font-display);
   padding: 1rem;
   box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.app.app-fullscreen {
+  padding: 0.75rem;
+  height: 100%;
+}
+.app.app-fullscreen .header {
+  margin-bottom: 0.75rem;
 }
 
 /* Header */
 .header {
   text-align: center;
-  margin-bottom: 1.5rem;
+  margin-bottom: 1rem;
+  flex-shrink: 0;
+}
+.header-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  flex-wrap: wrap;
 }
 .title {
   font-size: 2rem;
@@ -74,64 +96,170 @@
   opacity: 0.7;
   cursor: not-allowed;
 }
+.btn-fullscreen {
+  padding: 0.5rem 0.75rem;
+  font-size: 1.25rem;
+  line-height: 1;
+  background: rgba(0, 0, 0, 0.06);
+  color: #37474f;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+}
+.btn-fullscreen:hover {
+  background: rgba(0, 0, 0, 0.1);
+  color: #2e7d32;
+}
 
 /* Main layout */
 .main {
   display: flex;
   gap: 1.5rem;
-  max-width: 1200px;
+  flex: 1;
+  min-height: 0;
   margin: 0 auto;
-  flex-wrap: wrap;
+  width: 100%;
+  max-width: 1600px;
+  flex-wrap: nowrap;
+  align-items: stretch;
   justify-content: center;
-  align-items: flex-start;
 }
 .palette-section {
   flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
 }
 .game-section {
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   flex: 1 1 auto;
   min-width: 0;
+  min-height: 0;
+  gap: 0.75rem;
 }
 .queue-section {
   flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.queue-columns {
+  display: flex;
+  gap: 1rem;
+  min-height: 0;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.queue-item-readonly {
+  cursor: default;
+  margin-bottom: 0.2rem;
+}
+.queue-item-readonly .command-block {
+  padding: 0.28rem 0.5rem;
+  font-size: 0.8rem;
+  border-radius: 6px;
 }
 
 /* Grid */
 .grid-wrapper {
-  --cell-size: min(56px, 10vw);
+  --cell-size: min(64px, min(12vw, 12vh), (100vw - 480px) / var(--cols), (100vh - 220px) / var(--rows));
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  width: 100%;
+}
+/* Decorative frame: grass border around the road grid */
+.grid-frame {
+  background: var(--color-grass);
+  padding: 14px;
+  border-radius: 16px;
+  box-shadow:
+    var(--shadow),
+    inset 0 0 0 3px rgba(255, 255, 255, 0.15);
+  position: relative;
+}
+.grid-frame::before {
+  content: '🚸';
+  position: absolute;
+  top: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 1rem;
+  opacity: 0.9;
+  pointer-events: none;
 }
 .grid {
   display: grid;
   grid-template-columns: repeat(var(--cols), var(--cell-size));
   grid-template-rows: repeat(var(--rows), var(--cell-size));
-  gap: 2px;
-  background: #81c784;
-  padding: 4px;
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-}
-.cell {
-  background: var(--color-path);
+  gap: 0;
+  background: var(--color-grass);
   border-radius: 8px;
+  overflow: hidden;
+  padding: 0;
+}
+/* Road cell: green grass, plus-shaped road (gray + solid white edges), no center lines */
+.cell {
+  background: var(--color-grass);
   display: flex;
   align-items: center;
   justify-content: center;
   position: relative;
+  background-image:
+    /* Gray road (plus shape) */
+    linear-gradient(to right, transparent 0, transparent 32%, var(--color-road) 32%, var(--color-road) 68%, transparent 68%),
+    linear-gradient(to bottom, transparent 0, transparent 32%, var(--color-road) 32%, var(--color-road) 68%, transparent 68%),
+    /* Solid white edge (slightly larger plus) */
+    linear-gradient(to right, transparent 0, transparent 30%, var(--color-road-edge) 30%, var(--color-road-edge) 70%, transparent 70%),
+    linear-gradient(to bottom, transparent 0, transparent 30%, var(--color-road-edge) 30%, var(--color-road-edge) 70%, transparent 70%);
+  background-size: 100% 100%;
+  background-position: 0 0;
+  background-repeat: no-repeat;
 }
 .cell-goal {
-  background: var(--color-goal);
+  background-color: var(--color-grass);
+  background-image:
+    linear-gradient(to right, transparent 0, transparent 32%, var(--color-road) 32%, var(--color-road) 68%, transparent 68%),
+    linear-gradient(to bottom, transparent 0, transparent 32%, var(--color-road) 32%, var(--color-road) 68%, transparent 68%),
+    linear-gradient(to right, transparent 0, transparent 30%, var(--color-road-edge) 30%, var(--color-road-edge) 70%, transparent 70%),
+    linear-gradient(to bottom, transparent 0, transparent 30%, var(--color-road-edge) 30%, var(--color-road-edge) 70%, transparent 70%);
+  background-size: 100% 100%;
+  background-position: 0 0;
+  background-repeat: no-repeat;
 }
+/* Obstacle: grass only, no road, tree */
 .cell-obstacle {
-  background: var(--color-obstacle);
+  background: var(--color-grass);
+  background-image: none;
+  box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.2);
 }
 .cell-icon {
   font-size: calc(var(--cell-size) * 0.65);
   line-height: 1;
+  z-index: 1;
 }
-.robot {
+.cell-obstacle .cell-icon {
+  font-size: calc(var(--cell-size) * 0.75);
+}
+/* Decorative corner elements (trees/bushes) */
+.grid-deco {
+  position: absolute;
+  font-size: 1rem;
+  line-height: 1;
+  opacity: 0.85;
+  pointer-events: none;
+}
+.grid-deco-tl { top: 2px; left: 8px; }
+.grid-deco-tr { top: 2px; right: 8px; }
+.grid-deco-bl { bottom: 2px; left: 8px; }
+.grid-deco-br { bottom: 2px; right: 8px; }
+.grid-deco-ml { top: 50%; left: 2px; transform: translateY(-50%); }
+.grid-deco-mr { top: 50%; right: 2px; transform: translateY(-50%); }
+.grid-deco-mt { top: 2px; left: 50%; transform: translateX(-50%); margin-top: 18px; }
+/* Car (reuses same positioning as previous robot) */
+.car {
   position: absolute;
   inset: 0;
   display: flex;
@@ -139,27 +267,34 @@
   justify-content: center;
   transition: transform 0.15s ease;
 }
-.robot-svg-wrapper {
+.car-svg-wrapper {
   width: 85%;
   height: 85%;
 }
-.robot-svg {
+.car-svg {
   width: 100%;
   height: 100%;
   display: block;
 }
-.robot-body {
-  fill: #5c6bc0;
-  stroke: #3949ab;
-  stroke-width: 1.5;
+.car-body {
+  fill: #ff9800;
+  stroke: #e65100;
+  stroke-width: 1px;
 }
-.robot-nose {
-  fill: #ffb74d;
-  stroke: #f57c00;
-  stroke-width: 1;
+.car-cockpit {
+  fill: #5d4037;
+  stroke: #3e2723;
+  stroke-width: 0.8px;
 }
-.robot-eye {
-  fill: #1a237e;
+.car-wheel {
+  fill: #546e7a;
+  stroke: #37474f;
+  stroke-width: 0.6px;
+}
+.car-headlight {
+  fill: #fff9c4;
+  stroke: #f9a825;
+  stroke-width: 0.6px;
 }
 
 /* Command palette */
@@ -247,7 +382,8 @@
 
 /* Command queue – right sidebar list */
 .command-queue-list-wrapper {
-  width: 180px;
+  width: 200px;
+  min-width: 180px;
   background: var(--color-surface);
   padding: 1rem;
   border-radius: var(--radius);
@@ -255,17 +391,36 @@
   display: flex;
   flex-direction: column;
   min-height: 0;
+  flex: 1 1 auto;
 }
 .queue-title {
   margin: 0 0 0.5rem 0;
   font-size: 1.1rem;
   color: #37474f;
+  flex-shrink: 0;
 }
 .queue-list-scroll {
-  max-height: 280px;
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
   padding: 0.25rem 0;
+}
+/* Compact command blocks in queue so 15–20 fit without scrolling */
+.queue-list-scroll .queue-item {
+  margin-bottom: 0.2rem;
+}
+.queue-list-scroll .queue-item .command-block {
+  padding: 0.28rem 0.5rem;
+  font-size: 0.8rem;
+  border-radius: 6px;
+}
+.queue-list-scroll .queue-item .command-block-icon {
+  font-size: 0.9rem;
+}
+.queue-list-scroll .queue-item .command-block-remove {
+  font-size: 1rem;
+  padding: 0 0.15rem;
 }
 .queue-list-empty {
   margin: 0;
@@ -278,7 +433,7 @@
 .command-queue-drop-wrapper {
   width: 100%;
   max-width: 320px;
-  margin-top: 1rem;
+  flex-shrink: 0;
 }
 .queue-drop-zone {
   background: var(--color-surface);
@@ -324,6 +479,7 @@
   gap: 0.5rem;
   margin-top: 0.75rem;
   flex-wrap: wrap;
+  justify-content: center;
 }
 
 /* Buttons */
@@ -416,6 +572,13 @@
   .main {
     flex-direction: column;
     align-items: center;
+    flex-wrap: wrap;
+  }
+  .game-section {
+    flex: 0 0 auto;
+  }
+  .grid-wrapper {
+    --cell-size: min(56px, 10vw);
   }
   .command-palette {
     width: 100%;
@@ -423,11 +586,22 @@
   }
   .queue-section {
     width: 100%;
-    max-width: 320px;
+    max-width: 640px;
+    flex: 0 0 auto;
   }
-  .command-queue-list-wrapper {
+  .queue-columns {
+    flex-direction: column;
+  }
+  .command-queue-list-wrapper,
+  .fastest-path-wrapper {
     width: 100%;
     max-width: 320px;
+    flex: 0 0 auto;
+    max-height: 50vh;
+  }
+  .queue-list-scroll {
+    flex: 1 1 auto;
+    min-height: 200px;
   }
   .palette-blocks {
     flex-direction: row;
