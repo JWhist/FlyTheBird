@@ -128,4 +128,24 @@ function SortableQueueItem({ item, index, isActive, runState, onRemove }) {
   );
 }
 
+/** Read-only list of commands: "Fastest path" solution */
+export function FastestPathList({ path }) {
+  return (
+    <div className="command-queue-list-wrapper fastest-path-wrapper">
+      <h3 className="queue-title">Fastest path</h3>
+      <div className="queue-list-scroll">
+        {path && path.length > 0 ? (
+          path.map((type, index) => (
+            <div key={`fastest-${index}`} className="queue-item queue-item-readonly">
+              <CommandBlock type={type} />
+            </div>
+          ))
+        ) : (
+          <p className="queue-list-empty">Run to see optimal solution</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export { arrayMove };
